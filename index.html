@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>NEON BEAT</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#090d1d;color:white;
+ font-family:Arial,sans-serif;text-align:center;
+ user-select:none;
+}
+header{padding:18px}
+h1{color:#52eaff;font-size:36px;letter-spacing:3px}
+.panel{
+ max-width:440px;width:94%;margin:12px auto;
+ padding:18px;background:#18223b;border-radius:16px;
+}
+select,button{
+ width:100%;padding:14px;margin:7px 0;
+ border:0;border-radius:10px;font-size:16px;
+}
+select{background:#263653;color:white}
+button{background:#52eaff;color:#07101c;font-weight:bold}
+.secondary{background:#35445f;color:white}
+.stats{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:7px;max-width:440px;width:94%;margin:auto
+}
+.stat{background:#18223b;padding:12px;border-radius:10px}
+.stat b{display:block;color:#52eaff;font-size:21px}
+#game{
+ width:94%;max-width:440px;height:480px;
+ margin:12px auto;background:#121a30;
+ display:grid;grid-template-columns:repeat(4,1fr);
+ position:relative;overflow:hidden;border:2px solid #52eaff;
+}
+.lane{position:relative;border-right:1px solid #36435e}
+.note{
+ position:absolute;width:80%;left:10%;
+ border-radius:8px;box-shadow:0 0 12px currentColor;
+ z-index:2;
+}
+.note.tap{height:17px}
+.note.hold{
+ border:2px solid currentColor;
+ border-radius:9px;
+ opacity:.95;
+}
+.note.hold .head,.note.hold .tail{
+ position:absolute;left:0;width:100%;height:17px;
+ background:inherit;border-radius:7px;
+}
+.note.hold .head{top:0}
+.note.hold .tail{bottom:0}
+.note.active{filter:brightness(1.6)}
+#target{
+ position:absolute;bottom:65px;width:100%;
+ display:grid;grid-template-columns:repeat(4,1fr);
+ pointer-events:none;z-index:3
+}
+.target{
+ margin:0 10%;height:30px;border:2px solid white;
+ border-radius:7px
+}
+#hitline{
+ position:absolute;bottom:78px;width:100%;
+ border-top:3px solid white;z-index:3
+}
+.keys{
+ display:grid;grid-template-columns:repeat(4,1fr);
+ gap:6px;max-width:440px;width:94%;margin:auto
+}
+.key{
+ height:70px;background:#263653;color:white;
+ font-size:24px;touch-action:none;
+}
+.key.pressed{
+ background:#52eaff;color:#07101c;
+ box-shadow:0 0 20px #52eaff;
+ transform:scale(.96)
+}
+#gameArea,#result{display:none}
+#message{font-size:23px;color:#52eaff;min-height:32px}
+.small{color:#a9b8d4;font-size:13px}
+
+#fcOverlay{
+ position:fixed;inset:0;z-index:9999;
+ display:none;align-items:center;
+ justify-content:center;flex-direction:column;
+ background:rgba(3,5,20,.9);overflow:hidden;
+}
+#fcOverlay.active{display:flex;animation:fcFade .5s ease}
+#fcText{
+ position:relative;z-index:2;
+ font-size:clamp(35px,10vw,65px);
+ font-weight:1000;color:#52eaff;
+ text-shadow:0 0 10px #52eaff,0 0 25px #52eaff,
+ 0 0 50px #bd75ff,0 0 90px #bd75ff;
+ animation:fcPop .8s cubic-bezier(.2,1.8,.4,1);
+}
+#fcSub{
+ color:white;font-size:16px;
+ letter-spacing:5px;margin-top:18px;
+ animation:fcSub 1s ease;
+}
+.fcGlow{
+ position:absolute;width:250px;height:250px;
+ border-radius:50%;background:#52eaff;
+ filter:blur(100px);opacity:.5;
+ animation:fcPulse 1s infinite alternate;
+}
+.fcParticle{
+ position:absolute;width:9px;height:9px;
+ border-radius:50%;background:#52eaff;
+ box-shadow:0 0 15px #52eaff;
+ animation:particle 1.8s ease-out forwards;
+}
+@keyframes fcPop{
+ 0%{transform:scale(.1) rotate(-10deg);opacity:0}
+ 70%{transform:scale(1.2);opacity:1}
+ 100%{transform:scale(1)}
+}
+@keyframes fcFade{from{opacity:0}to{opacity:1}}
+@keyframes fcSub{
+ from{opacity:0;letter-spacing:15px}
+ to{opacity:1;letter-spacing:5px}
+}
+@keyframes fcPulse{
+ from{transform:scale(.6);opacity:.3}
+ to{transform:scale(1.5);opacity:.8}
+}
+@keyframes particle{
+ 0%{transform:translate(0,0) scale(1);opacity:1}
+ 100%{transform:translate(var(--x),var(--y)) scale(0);opacity:0}
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>NEON BEAT</h1>
+<p class="small">ULTIMATE 4 KEY RHYTHM GAME</p>
+</header>
+
+<section id="menu" class="panel">
+<h2>🎵 SELECT MUSIC</h2>
+<select id="song">
+<option value="0">NEON DRIVE</option>
+<option value="1">CYBER NIGHT</option>
+<option value="2">STAR LIGHT</option>
+</select>
+<h3>난이도</h3>
+<select id="difficulty">
+<option value="easy">EASY</option>
+<option value="normal" selected>NORMAL</option>
+<option value="hard">HARD</option>
+<option value="expert">EXPERT</option>
+</select>
+<h3>경기 시간</h3>
+<select id="duration">
+<option value="30">30초</option>
+<option value="60" selected>60초</option>
+<option value="90">90초</option>
+</select>
+<button onclick="startGame()">GAME START ▶</button>
+<p class="small">최고 점수: <b id="best">0</b></p>
+<p class="small">단타: 한 번 누르기 / 장타: 끝까지 누르기</p>
+</section>
+
+<section id="gameArea">
+<div class="stats">
+<div class="stat">SCORE<b id="score">0</b></div>
+<div class="stat">COMBO<b id="combo">0</b></div>
+<div class="stat">TIME<b id="time">60</b></div>
+</div>
+<p id="message">READY!</p>
+<div id="game">
+<div class="lane"></div>
+<div class="lane"></div>
+<div class="lane"></div>
+<div class="lane"></div>
+<div id="hitline"></div>
+<div id="target">
+<div class="target"></div>
+<div class="target"></div>
+<div class="target"></div>
+<div class="target"></div>
+</div>
+</div>
+<div class="keys">
+<button class="key" data-lane="0">D</button>
+<button class="key" data-lane="1">F</button>
+<button class="key" data-lane="2">J</button>
+<button class="key" data-lane="3">K</button>
+</div>
+<button class="secondary" onclick="pauseGame()">Ⅱ 일시정지 / 계속</button>
+<button class="secondary" onclick="backMenu()">메뉴로</button>
+</section>
+
+<section id="result" class="panel">
+<h2>🏆 RESULT</h2>
+<h1 id="finalScore">0</h1>
+<p>최종 점수</p>
+<p id="judgements"></p>
+<h2 id="rank"></h2>
+<h2 id="comboResult"></h2>
+<button onclick="startGame()">다시 플레이</button>
+<button class="secondary" onclick="backMenu()">메뉴로</button>
+</section>
+
+<div id="fcOverlay">
+<div class="fcGlow"></div>
+<div id="fcText">FULL COMBO!</div>
+<div id="fcSub">NO MISS! AMAZING!</div>
+</div>
+
+<script>
+const lanes=[...document.querySelectorAll(".lane")];
+const colors=["#ff4e91","#52eaff","#bd75ff","#ffe45c"];
+const keyButtons=[...document.querySelectorAll(".key")];
+
+let notes=[];
+let score=0,combo=0;
+let running=false,paused=false,finishing=false;
+let start=0,elapsedPause=0,pauseAt=0;
+let duration=60,spawnAt=0,raf=0;
+let speed=1;
+let held=[false,false,false,false];
+let counts={perfect:0,great:0,good:0,bad:0,miss:0};
+let fullCombo=true,allPerfect=true;
+let songEnded=false;
+let spawnTimer=0;
+
+const HOLD_CHANCE={
+ easy:.20,normal:.30,hard:.38,expert:.45
+};
+
+function startGame(){
+ stop();
+ clearTimeout(window.finishTimer);
+ clearInterval(spawnTimer);
+ notes.forEach(n=>n.el.remove());
+ notes=[];
+ held=[false,false,false,false];
+
+ score=0;
+ combo=0;
+ counts={perfect:0,great:0,good:0,bad:0,miss:0};
+ fullCombo=true;
+ allPerfect=true;
+ songEnded=false;
+ finishing=false;
+
+ duration=Number(document.getElementById("duration").value);
+ const level=document.getElementById("difficulty").value;
+ speed={easy:.75,normal:1,hard:1.3,expert:1.6}[level];
+
+ document.getElementById("fcOverlay").classList.remove("active");
+ document.getElementById("menu").style.display="none";
+ document.getElementById("result").style.display="none";
+ document.getElementById("gameArea").style.display="block";
+
+ running=true;
+ paused=false;
+ elapsedPause=0;
+ spawnAt=0;
+ start=performance.now();
+
+ update();
+ show("READY!","#52eaff");
+ raf=requestAnimationFrame(loop);
+}
+
+function spawn(now){
+ const lane=Math.floor(Math.random()*4);
+ const level=document.getElementById("difficulty").value;
+ const isHold=Math.random()<HOLD_CHANCE[level];
+ const el=document.createElement("div");
+
+ el.className="note "+(isHold?"hold":"tap");
+ el.style.background=colors[lane];
+ el.style.color=colors[lane];
+
+ const holdDuration=isHold?(700+Math.random()*900)/speed:0;
+
+ if(isHold){
+  el.style.height="17px";
+  const head=document.createElement("div");
+  head.className="head";
+  const tail=document.createElement("div");
+  tail.className="tail";
+  el.append(head,tail);
+ }
+
+ lanes[lane].appendChild(el);
+ notes.push({
+  lane,el,
+  due:now+1600/speed,
+  hold:isHold,
+  holdDuration,
+  holding:false,
+  completed:false,
+  started:0
+ });
+}
+
+function loop(now){
+ if(!running||paused||finishing)return;
+
+ const elapsed=now-start-elapsedPause;
+ const remaining=duration-elapsed/1000;
+ document.getElementById("time").textContent=
+ Math.max(0,Math.ceil(remaining));
+
+ if(remaining<=0){
+  songEnded=true;
+  checkFinish();
+  return;
+ }
+
+ if(elapsed>=spawnAt){
+  spawn(now);
+  spawnAt=elapsed+(650+Math.random()*180)/speed;
+ }
+
+ const target=document.getElementById("game").clientHeight-120;
+
+ for(let i=notes.length-1;i>=0;i--){
+  const n=notes[i];
+  const y=target-((n.due-now)/(1600/speed))*500;
+
+  n.el.style.top=y+"px";
+
+  if(n.hold){
+   n.el.style.height=(17+n.holdDuration/1600*500)+"px";
+   if(n.holding)n.el.classList.add("active");
+
+   if(now>n.due+n.holdDuration+180/speed&&!n.completed){
+    n.el.remove();
+    notes.splice(i,1);
+    judge("miss");
+   }
+  }else if(now>n.due+180/speed){
+   n.el.remove();
+   notes.splice(i,1);
+   judge("miss");
+  }
+ }
+
+ raf=requestAnimationFrame(loop);
+}
+
+function pressLane(lane){
+ if(!running||paused||finishing||held[lane])return;
+
+ held[lane]=true;
+ keyButtons[lane].classList.add("pressed");
+
+ const now=performance.now();
+ let index=-1,dist=Infinity;
+
+ notes.forEach((n,i)=>{
+  if(n.lane!==lane||n.holding||n.completed)return;
+  const d=Math.abs(n.due-now);
+  if(d<dist){dist=d;index=i}
+ });
+
+ if(index<0||dist>180/speed)return;
+
+ const n=notes[index];
+
+ if(n.hold){
+  n.holding=true;
+  n.started=now;
+  n.el.classList.add("active");
+  show("HOLD!","#52eaff");
+ }else{
+  n.el.remove();
+  notes.splice(index,1);
+
+  if(dist<45/speed)judge("perfect");
+  else if(dist<100/speed)judge("great");
+  else if(dist<145/speed)judge("good");
+  else judge("bad");
+ }
+
+ checkFinish();
+}
+
+function releaseLane(lane){
+ if(!held[lane])return;
+
+ held[lane]=false;
+ keyButtons[lane].classList.remove("pressed");
+
+ if(!running||paused||finishing)return;
+
+ const now=performance.now();
+
+ for(let i=notes.length-1;i>=0;i--){
+  const n=notes[i];
+  if(n.lane!==lane||!n.holding||n.completed)continue;
+
+  const progress=now-n.started;
+
+  if(progress>=n.holdDuration){
+   completeHold(n,i,now);
+  }else{
+   n.el.remove();
+   notes.splice(i,1);
+   judge("miss");
+  }
+ }
+
+ checkFinish();
+}
+
+function completeHold(n,index,now){
+ if(n.completed)return;
+
+ n.completed=true;
+ n.el.remove();
+ notes.splice(index,1);
+
+ const late=now-(n.started+n.holdDuration);
+
+ if(late<100/speed)judge("perfect");
+ else judge("great");
+
+ checkFinish();
+}
+
+function judge(type){
+ counts[type]++;
+
+ if(type==="perfect"){
+  combo++;
+  score+=1000+Math.min(combo,100)*5;
+  show("PERFECT!","#52eaff");
+ }else if(type==="great"){
+  combo++;
+  score+=700+Math.min(combo,100)*5;
+  allPerfect=false;
+  show("GREAT!","#bd75ff");
+ }else if(type==="good"){
+  combo=0;
+  fullCombo=false;
+  allPerfect=false;
+  score+=400;
+  show("GOOD!","#ffe45c");
+ }else if(type==="bad"){
+  combo=0;
+  fullCombo=false;
+  allPerfect=false;
+  score+=100;
+  show("BAD!","#ff914e");
+ }else{
+  combo=0;
+  fullCombo=false;
+  allPerfect=false;
+  show("MISS!","#ff526c");
+ }
+
+ update();
+}
+
+function checkFinish(){
+ if(songEnded&&notes.length===0&&!finishing){
+  finish();
+ }
+}
+
+function show(message,color){
+ const el=document.getElementById("message");
+ el.textContent=message;
+ el.style.color=color;
+}
+
+function update(){
+ document.getElementById("score").textContent=score.toLocaleString();
+ document.getElementById("combo").textContent=combo;
+}
+
+function pauseGame(){
+ if(!running||finishing)return;
+
+ if(!paused){
+  paused=true;
+  pauseAt=performance.now();
+  stop();
+  held=[false,false,false,false];
+  keyButtons.forEach(b=>b.classList.remove("pressed"));
+  show("PAUSED","#ffe45c");
+ }else{
+  elapsedPause+=performance.now()-pauseAt;
+  paused=false;
+  raf=requestAnimationFrame(loop);
+ }
+}
+
+function finish(){
+ if(finishing)return;
+ finishing=true;
+ running=false;
+ stop();
+
+ notes.forEach(n=>n.el.remove());
+ notes=[];
+ held=[false,false,false,false];
+
+ keyButtons.forEach(b=>b.classList.remove("pressed"));
+
+ if(fullCombo){
+  const overlay=document.getElementById("fcOverlay");
+
+  document.getElementById("fcText").textContent=
+   allPerfect?"🌟 ALL PERFECT!":"🏆 FULL COMBO!";
+
+  document.getElementById("fcSub").textContent=
+   allPerfect?"100% PERFECT!":"NO MISS! AMAZING!";
+
+  createParticles();
+  overlay.classList.add("active");
+
+  window.finishTimer=setTimeout(()=>{
+   overlay.classList.remove("active");
+   document.getElementById("gameArea").style.display="none";
+   document.getElementById("result").style.display="block";
+   showResult();
+   finishing=false;
+  },2800);
+ }else{
+  document.getElementById("gameArea").style.display="none";
+  document.getElementById("result").style.display="block";
+  showResult();
+  finishing=false;
+ }
+}
+
+function createParticles(){
+ const overlay=document.getElementById("fcOverlay");
+ overlay.querySelectorAll(".fcParticle").forEach(p=>p.remove());
+
+ for(let i=0;i<45;i++){
+  const p=document.createElement("div");
+  p.className="fcParticle";
+  p.style.left=Math.random()*100+"%";
+  p.style.top=Math.random()*100+"%";
+  p.style.setProperty("--x",(Math.random()-.5)*500+"px");
+  p.style.setProperty("--y",(Math.random()-.5)*500+"px");
+  overlay.appendChild(p);
+ }
+}
+
+function showResult(){
+ document.getElementById("finalScore").textContent=score.toLocaleString();
+
+ document.getElementById("judgements").textContent=
+ "PERFECT "+counts.perfect+
+ " | GREAT "+counts.great+
+ " | GOOD "+counts.good+
+ " | BAD "+counts.bad+
+ " | MISS "+counts.miss;
+
+ const total=Object.values(counts).reduce((a,b)=>a+b,0);
+ const accuracy=total?
+ (counts.perfect+counts.great*.7+counts.good*.4+counts.bad*.1)/total*100:0;
+
+ document.getElementById("rank").textContent=
+ accuracy>=95?"S RANK 🏆":
+ accuracy>=85?"A RANK":
+ accuracy>=70?"B RANK":"C RANK";
+
+ const result=document.getElementById("comboResult");
+
+ if(fullCombo&&allPerfect){
+  result.textContent="🌟 ALL PERFECT!";
+  result.style.color="#52eaff";
+ }else if(fullCombo){
+  result.textContent="🏆 FULL COMBO!";
+  result.style.color="#bd75ff";
+ }else{
+  result.textContent="COMBO BREAK";
+  result.style.color="#ff526c";
+ }
+
+ const key="neonBest_"+
+ document.getElementById("song").value+"_"+
+ document.getElementById("difficulty").value;
+
+ const best=Number(localStorage.getItem(key)||0);
+ if(score>best)localStorage.setItem(key,score);
+
+ document.getElementById("best").textContent=
+ Math.max(score,best).toLocaleString();
+}
+
+function stop(){
+ if(raf)cancelAnimationFrame(raf);
+ raf=0;
+}
+
+function backMenu(){
+ running=false;
+ paused=false;
+ finishing=false;
+ stop();
+ clearTimeout(window.finishTimer);
+
+ document.getElementById("fcOverlay").classList.remove("active");
+ notes.forEach(n=>n.el.remove());
+ notes=[];
+ held=[false,false,false,false];
+
+ document.getElementById("gameArea").style.display="none";
+ document.getElementById("result").style.display="none";
+ document.getElementById("menu").style.display="block";
+ showBest();
+}
+
+function showBest(){
+ const key="neonBest_"+
+ document.getElementById("song").value+"_"+
+ document.getElementById("difficulty").value;
+
+ document.getElementById("best").textContent=
+ Number(localStorage.getItem(key)||0).toLocaleString();
+}
+
+const keyMap={d:0,f:1,j:2,k:3};
+
+document.addEventListener("keydown",e=>{
+ const lane=keyMap[e.key.toLowerCase()];
+ if(lane===undefined||e.repeat)return;
+ e.preventDefault();
+ pressLane(lane);
+});
+
+document.addEventListener("keyup",e=>{
+ const lane=keyMap[e.key.toLowerCase()];
+ if(lane===undefined)return;
+ e.preventDefault();
+ releaseLane(lane);
+});
+
+keyButtons.forEach(button=>{
+ const lane=Number(button.dataset.lane);
+
+ button.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  button.setPointerCapture(e.pointerId);
+  pressLane(lane);
+ });
+
+ button.addEventListener("pointerup",e=>{
+  e.preventDefault();
+  releaseLane(lane);
+ });
+
+ button.addEventListener("pointercancel",()=>{
+  releaseLane(lane);
+ });
+
+ button.addEventListener("lostpointercapture",()=>{
+  releaseLane(lane);
+ });
+});
+
+document.getElementById("song").addEventListener("change",showBest);
+document.getElementById("difficulty").addEventListener("change",showBest);
+showBest();
+</script>
+</body>
+</html>
